@@ -16,7 +16,7 @@
 | A4 削除 | **範囲外**。`PermDelete` も仕様から外す | A4 は決着。コードの `PermDelete` は未使用のまま残っているので、消すかは別に決める |
 | I10 共有先の存在 | **確認する**。存在しないユーザーは NotFound 系のエラー | `ShareRecipe` と `TransferOwnership` の両方。エラーの順序は契約に書く |
 
-Lean に写して見つかった追加の決定（[rebac-lean の Ops.lean](../../../../../rebac-lean/RebacLean/Ops.lean)、ローカルのみ）:
+Lean に写して見つかった追加の決定（別リポジトリ rebac-lean の `RebacLean/Ops.lean`、ローカルのみ）:
 ユーザーごとのロールは高々 1 つにする。ロールを持つ人への共有（owner への editor の共有を含む）は拒否する。
 今のコードは relation が違えば通すので、これも I1 を破る経路になる（owner に editor を足して tuple が 2 つになる）。契約への反映は未。
 
