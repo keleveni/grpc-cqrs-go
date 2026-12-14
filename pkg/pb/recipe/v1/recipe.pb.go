@@ -72,7 +72,7 @@ func (Visibility) EnumDescriptor() ([]byte, []int) {
 	return file_recipe_v1_recipe_proto_rawDescGZIP(), []int{0}
 }
 
-// 共有相手に与えるレシピとの関係（owner ⊃ editor）
+// レシピとの関係（owner ⊃ editor）。ShareRecipe で渡せるのは editor だけ。
 type Relation int32
 
 const (
@@ -869,6 +869,182 @@ func (*ShareRecipeResponse) Descriptor() ([]byte, []int) {
 	return file_recipe_v1_recipe_proto_rawDescGZIP(), []int{13}
 }
 
+type UnshareRecipeRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	TargetUserId  string                 `protobuf:"bytes,2,opt,name=target_user_id,json=targetUserId,proto3" json:"target_user_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UnshareRecipeRequest) Reset() {
+	*x = UnshareRecipeRequest{}
+	mi := &file_recipe_v1_recipe_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UnshareRecipeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UnshareRecipeRequest) ProtoMessage() {}
+
+func (x *UnshareRecipeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_recipe_v1_recipe_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UnshareRecipeRequest.ProtoReflect.Descriptor instead.
+func (*UnshareRecipeRequest) Descriptor() ([]byte, []int) {
+	return file_recipe_v1_recipe_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *UnshareRecipeRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *UnshareRecipeRequest) GetTargetUserId() string {
+	if x != nil {
+		return x.TargetUserId
+	}
+	return ""
+}
+
+type UnshareRecipeResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UnshareRecipeResponse) Reset() {
+	*x = UnshareRecipeResponse{}
+	mi := &file_recipe_v1_recipe_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UnshareRecipeResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UnshareRecipeResponse) ProtoMessage() {}
+
+func (x *UnshareRecipeResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_recipe_v1_recipe_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UnshareRecipeResponse.ProtoReflect.Descriptor instead.
+func (*UnshareRecipeResponse) Descriptor() ([]byte, []int) {
+	return file_recipe_v1_recipe_proto_rawDescGZIP(), []int{15}
+}
+
+type TransferOwnershipRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Id             string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	NewOwnerUserId string                 `protobuf:"bytes,2,opt,name=new_owner_user_id,json=newOwnerUserId,proto3" json:"new_owner_user_id,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *TransferOwnershipRequest) Reset() {
+	*x = TransferOwnershipRequest{}
+	mi := &file_recipe_v1_recipe_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TransferOwnershipRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TransferOwnershipRequest) ProtoMessage() {}
+
+func (x *TransferOwnershipRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_recipe_v1_recipe_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TransferOwnershipRequest.ProtoReflect.Descriptor instead.
+func (*TransferOwnershipRequest) Descriptor() ([]byte, []int) {
+	return file_recipe_v1_recipe_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *TransferOwnershipRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *TransferOwnershipRequest) GetNewOwnerUserId() string {
+	if x != nil {
+		return x.NewOwnerUserId
+	}
+	return ""
+}
+
+type TransferOwnershipResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TransferOwnershipResponse) Reset() {
+	*x = TransferOwnershipResponse{}
+	mi := &file_recipe_v1_recipe_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TransferOwnershipResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TransferOwnershipResponse) ProtoMessage() {}
+
+func (x *TransferOwnershipResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_recipe_v1_recipe_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TransferOwnershipResponse.ProtoReflect.Descriptor instead.
+func (*TransferOwnershipResponse) Descriptor() ([]byte, []int) {
+	return file_recipe_v1_recipe_proto_rawDescGZIP(), []int{17}
+}
+
 var File_recipe_v1_recipe_proto protoreflect.FileDescriptor
 
 const file_recipe_v1_recipe_proto_rawDesc = "" +
@@ -924,7 +1100,15 @@ const file_recipe_v1_recipe_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\x02id\x12,\n" +
 	"\x0etarget_user_id\x18\x02 \x01(\tB\x06\xbaH\x03\xc8\x01\x01R\ftargetUserId\x12<\n" +
 	"\brelation\x18\x03 \x01(\x0e2\x13.recipe.v1.RelationB\v\xbaH\b\xc8\x01\x01\x82\x01\x02\x10\x01R\brelation\"\x15\n" +
-	"\x13ShareRecipeResponse*t\n" +
+	"\x13ShareRecipeResponse\"^\n" +
+	"\x14UnshareRecipeRequest\x12\x18\n" +
+	"\x02id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\x02id\x12,\n" +
+	"\x0etarget_user_id\x18\x02 \x01(\tB\x06\xbaH\x03\xc8\x01\x01R\ftargetUserId\"\x17\n" +
+	"\x15UnshareRecipeResponse\"g\n" +
+	"\x18TransferOwnershipRequest\x12\x18\n" +
+	"\x02id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\x02id\x121\n" +
+	"\x11new_owner_user_id\x18\x02 \x01(\tB\x06\xbaH\x03\xc8\x01\x01R\x0enewOwnerUserId\"\x1b\n" +
+	"\x19TransferOwnershipResponse*t\n" +
 	"\n" +
 	"Visibility\x12\x1a\n" +
 	"\x16VISIBILITY_UNSPECIFIED\x10\x00\x12\x15\n" +
@@ -933,14 +1117,16 @@ const file_recipe_v1_recipe_proto_rawDesc = "" +
 	"\bRelation\x12\x18\n" +
 	"\x14RELATION_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fRELATION_EDITOR\x10\x02\x12\x12\n" +
-	"\x0eRELATION_OWNER\x10\x03\"\x04\b\x01\x10\x01*\x0fRELATION_VIEWER2\xf2\x03\n" +
+	"\x0eRELATION_OWNER\x10\x03\"\x04\b\x01\x10\x01*\x0fRELATION_VIEWER2\xa6\x05\n" +
 	"\rRecipeService\x12O\n" +
 	"\fCreateRecipe\x12\x1e.recipe.v1.CreateRecipeRequest\x1a\x1f.recipe.v1.CreateRecipeResponse\x12F\n" +
 	"\tGetRecipe\x12\x1b.recipe.v1.GetRecipeRequest\x1a\x1c.recipe.v1.GetRecipeResponse\x12L\n" +
 	"\vListRecipes\x12\x1d.recipe.v1.ListRecipesRequest\x1a\x1e.recipe.v1.ListRecipesResponse\x12O\n" +
 	"\fUpdateRecipe\x12\x1e.recipe.v1.UpdateRecipeRequest\x1a\x1f.recipe.v1.UpdateRecipeResponse\x12[\n" +
 	"\x10ChangeVisibility\x12\".recipe.v1.ChangeVisibilityRequest\x1a#.recipe.v1.ChangeVisibilityResponse\x12L\n" +
-	"\vShareRecipe\x12\x1d.recipe.v1.ShareRecipeRequest\x1a\x1e.recipe.v1.ShareRecipeResponseBAZ?github.com/kodaikumatani/grpc-cqrs-go/pkg/pb/recipe/v1;recipev1b\x06proto3"
+	"\vShareRecipe\x12\x1d.recipe.v1.ShareRecipeRequest\x1a\x1e.recipe.v1.ShareRecipeResponse\x12R\n" +
+	"\rUnshareRecipe\x12\x1f.recipe.v1.UnshareRecipeRequest\x1a .recipe.v1.UnshareRecipeResponse\x12^\n" +
+	"\x11TransferOwnership\x12#.recipe.v1.TransferOwnershipRequest\x1a$.recipe.v1.TransferOwnershipResponseBAZ?github.com/kodaikumatani/grpc-cqrs-go/pkg/pb/recipe/v1;recipev1b\x06proto3"
 
 var (
 	file_recipe_v1_recipe_proto_rawDescOnce sync.Once
@@ -955,29 +1141,33 @@ func file_recipe_v1_recipe_proto_rawDescGZIP() []byte {
 }
 
 var file_recipe_v1_recipe_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_recipe_v1_recipe_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
+var file_recipe_v1_recipe_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
 var file_recipe_v1_recipe_proto_goTypes = []any{
-	(Visibility)(0),                  // 0: recipe.v1.Visibility
-	(Relation)(0),                    // 1: recipe.v1.Relation
-	(*Recipe)(nil),                   // 2: recipe.v1.Recipe
-	(*CreateRecipeRequest)(nil),      // 3: recipe.v1.CreateRecipeRequest
-	(*CreateRecipeResponse)(nil),     // 4: recipe.v1.CreateRecipeResponse
-	(*GetRecipeRequest)(nil),         // 5: recipe.v1.GetRecipeRequest
-	(*GetRecipeResponse)(nil),        // 6: recipe.v1.GetRecipeResponse
-	(*User)(nil),                     // 7: recipe.v1.User
-	(*ListRecipesRequest)(nil),       // 8: recipe.v1.ListRecipesRequest
-	(*ListRecipesResponse)(nil),      // 9: recipe.v1.ListRecipesResponse
-	(*UpdateRecipeRequest)(nil),      // 10: recipe.v1.UpdateRecipeRequest
-	(*UpdateRecipeResponse)(nil),     // 11: recipe.v1.UpdateRecipeResponse
-	(*ChangeVisibilityRequest)(nil),  // 12: recipe.v1.ChangeVisibilityRequest
-	(*ChangeVisibilityResponse)(nil), // 13: recipe.v1.ChangeVisibilityResponse
-	(*ShareRecipeRequest)(nil),       // 14: recipe.v1.ShareRecipeRequest
-	(*ShareRecipeResponse)(nil),      // 15: recipe.v1.ShareRecipeResponse
-	(*timestamppb.Timestamp)(nil),    // 16: google.protobuf.Timestamp
+	(Visibility)(0),                   // 0: recipe.v1.Visibility
+	(Relation)(0),                     // 1: recipe.v1.Relation
+	(*Recipe)(nil),                    // 2: recipe.v1.Recipe
+	(*CreateRecipeRequest)(nil),       // 3: recipe.v1.CreateRecipeRequest
+	(*CreateRecipeResponse)(nil),      // 4: recipe.v1.CreateRecipeResponse
+	(*GetRecipeRequest)(nil),          // 5: recipe.v1.GetRecipeRequest
+	(*GetRecipeResponse)(nil),         // 6: recipe.v1.GetRecipeResponse
+	(*User)(nil),                      // 7: recipe.v1.User
+	(*ListRecipesRequest)(nil),        // 8: recipe.v1.ListRecipesRequest
+	(*ListRecipesResponse)(nil),       // 9: recipe.v1.ListRecipesResponse
+	(*UpdateRecipeRequest)(nil),       // 10: recipe.v1.UpdateRecipeRequest
+	(*UpdateRecipeResponse)(nil),      // 11: recipe.v1.UpdateRecipeResponse
+	(*ChangeVisibilityRequest)(nil),   // 12: recipe.v1.ChangeVisibilityRequest
+	(*ChangeVisibilityResponse)(nil),  // 13: recipe.v1.ChangeVisibilityResponse
+	(*ShareRecipeRequest)(nil),        // 14: recipe.v1.ShareRecipeRequest
+	(*ShareRecipeResponse)(nil),       // 15: recipe.v1.ShareRecipeResponse
+	(*UnshareRecipeRequest)(nil),      // 16: recipe.v1.UnshareRecipeRequest
+	(*UnshareRecipeResponse)(nil),     // 17: recipe.v1.UnshareRecipeResponse
+	(*TransferOwnershipRequest)(nil),  // 18: recipe.v1.TransferOwnershipRequest
+	(*TransferOwnershipResponse)(nil), // 19: recipe.v1.TransferOwnershipResponse
+	(*timestamppb.Timestamp)(nil),     // 20: google.protobuf.Timestamp
 }
 var file_recipe_v1_recipe_proto_depIdxs = []int32{
-	16, // 0: recipe.v1.Recipe.created_at:type_name -> google.protobuf.Timestamp
-	16, // 1: recipe.v1.Recipe.updated_at:type_name -> google.protobuf.Timestamp
+	20, // 0: recipe.v1.Recipe.created_at:type_name -> google.protobuf.Timestamp
+	20, // 1: recipe.v1.Recipe.updated_at:type_name -> google.protobuf.Timestamp
 	0,  // 2: recipe.v1.Recipe.visibility:type_name -> recipe.v1.Visibility
 	2,  // 3: recipe.v1.GetRecipeResponse.recipe:type_name -> recipe.v1.Recipe
 	7,  // 4: recipe.v1.GetRecipeResponse.user:type_name -> recipe.v1.User
@@ -990,14 +1180,18 @@ var file_recipe_v1_recipe_proto_depIdxs = []int32{
 	10, // 11: recipe.v1.RecipeService.UpdateRecipe:input_type -> recipe.v1.UpdateRecipeRequest
 	12, // 12: recipe.v1.RecipeService.ChangeVisibility:input_type -> recipe.v1.ChangeVisibilityRequest
 	14, // 13: recipe.v1.RecipeService.ShareRecipe:input_type -> recipe.v1.ShareRecipeRequest
-	4,  // 14: recipe.v1.RecipeService.CreateRecipe:output_type -> recipe.v1.CreateRecipeResponse
-	6,  // 15: recipe.v1.RecipeService.GetRecipe:output_type -> recipe.v1.GetRecipeResponse
-	9,  // 16: recipe.v1.RecipeService.ListRecipes:output_type -> recipe.v1.ListRecipesResponse
-	11, // 17: recipe.v1.RecipeService.UpdateRecipe:output_type -> recipe.v1.UpdateRecipeResponse
-	13, // 18: recipe.v1.RecipeService.ChangeVisibility:output_type -> recipe.v1.ChangeVisibilityResponse
-	15, // 19: recipe.v1.RecipeService.ShareRecipe:output_type -> recipe.v1.ShareRecipeResponse
-	14, // [14:20] is the sub-list for method output_type
-	8,  // [8:14] is the sub-list for method input_type
+	16, // 14: recipe.v1.RecipeService.UnshareRecipe:input_type -> recipe.v1.UnshareRecipeRequest
+	18, // 15: recipe.v1.RecipeService.TransferOwnership:input_type -> recipe.v1.TransferOwnershipRequest
+	4,  // 16: recipe.v1.RecipeService.CreateRecipe:output_type -> recipe.v1.CreateRecipeResponse
+	6,  // 17: recipe.v1.RecipeService.GetRecipe:output_type -> recipe.v1.GetRecipeResponse
+	9,  // 18: recipe.v1.RecipeService.ListRecipes:output_type -> recipe.v1.ListRecipesResponse
+	11, // 19: recipe.v1.RecipeService.UpdateRecipe:output_type -> recipe.v1.UpdateRecipeResponse
+	13, // 20: recipe.v1.RecipeService.ChangeVisibility:output_type -> recipe.v1.ChangeVisibilityResponse
+	15, // 21: recipe.v1.RecipeService.ShareRecipe:output_type -> recipe.v1.ShareRecipeResponse
+	17, // 22: recipe.v1.RecipeService.UnshareRecipe:output_type -> recipe.v1.UnshareRecipeResponse
+	19, // 23: recipe.v1.RecipeService.TransferOwnership:output_type -> recipe.v1.TransferOwnershipResponse
+	16, // [16:24] is the sub-list for method output_type
+	8,  // [8:16] is the sub-list for method input_type
 	8,  // [8:8] is the sub-list for extension type_name
 	8,  // [8:8] is the sub-list for extension extendee
 	0,  // [0:8] is the sub-list for field type_name
@@ -1014,7 +1208,7 @@ func file_recipe_v1_recipe_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_recipe_v1_recipe_proto_rawDesc), len(file_recipe_v1_recipe_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   14,
+			NumMessages:   18,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

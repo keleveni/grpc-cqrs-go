@@ -19,12 +19,14 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	RecipeService_CreateRecipe_FullMethodName     = "/recipe.v1.RecipeService/CreateRecipe"
-	RecipeService_GetRecipe_FullMethodName        = "/recipe.v1.RecipeService/GetRecipe"
-	RecipeService_ListRecipes_FullMethodName      = "/recipe.v1.RecipeService/ListRecipes"
-	RecipeService_UpdateRecipe_FullMethodName     = "/recipe.v1.RecipeService/UpdateRecipe"
-	RecipeService_ChangeVisibility_FullMethodName = "/recipe.v1.RecipeService/ChangeVisibility"
-	RecipeService_ShareRecipe_FullMethodName      = "/recipe.v1.RecipeService/ShareRecipe"
+	RecipeService_CreateRecipe_FullMethodName      = "/recipe.v1.RecipeService/CreateRecipe"
+	RecipeService_GetRecipe_FullMethodName         = "/recipe.v1.RecipeService/GetRecipe"
+	RecipeService_ListRecipes_FullMethodName       = "/recipe.v1.RecipeService/ListRecipes"
+	RecipeService_UpdateRecipe_FullMethodName      = "/recipe.v1.RecipeService/UpdateRecipe"
+	RecipeService_ChangeVisibility_FullMethodName  = "/recipe.v1.RecipeService/ChangeVisibility"
+	RecipeService_ShareRecipe_FullMethodName       = "/recipe.v1.RecipeService/ShareRecipe"
+	RecipeService_UnshareRecipe_FullMethodName     = "/recipe.v1.RecipeService/UnshareRecipe"
+	RecipeService_TransferOwnership_FullMethodName = "/recipe.v1.RecipeService/TransferOwnership"
 )
 
 // RecipeServiceClient is the client API for RecipeService service.
@@ -37,8 +39,14 @@ type RecipeServiceClient interface {
 	ListRecipes(ctx context.Context, in *ListRecipesRequest, opts ...grpc.CallOption) (*ListRecipesResponse, error)
 	UpdateRecipe(ctx context.Context, in *UpdateRecipeRequest, opts ...grpc.CallOption) (*UpdateRecipeResponse, error)
 	ChangeVisibility(ctx context.Context, in *ChangeVisibilityRequest, opts ...grpc.CallOption) (*ChangeVisibilityResponse, error)
-	// レシピを他のユーザーに relation で共有する（owner だけ）。共有相手は private でも閲覧・編集できる。
+	// レシピを他のユーザーに共有する（owner だけ）。共有相手は private でも閲覧・編集できる。
+	// 共有で渡せる relation は editor だけ（owner は渡せない）。相手は存在するユーザーで、
+	// まだこのレシピに何の relation も持たない人に限る。
 	ShareRecipe(ctx context.Context, in *ShareRecipeRequest, opts ...grpc.CallOption) (*ShareRecipeResponse, error)
+	// 共有を解除する（owner だけ）。外せるのは editor だけで、owner は外せない（移譲する）。
+	UnshareRecipe(ctx context.Context, in *UnshareRecipeRequest, opts ...grpc.CallOption) (*UnshareRecipeResponse, error)
+	// owner を別のユーザーに移す（owner だけ）。元の owner は editor になる。
+	TransferOwnership(ctx context.Context, in *TransferOwnershipRequest, opts ...grpc.CallOption) (*TransferOwnershipResponse, error)
 }
 
 type recipeServiceClient struct {
@@ -109,6 +117,26 @@ func (c *recipeServiceClient) ShareRecipe(ctx context.Context, in *ShareRecipeRe
 	return out, nil
 }
 
+func (c *recipeServiceClient) UnshareRecipe(ctx context.Context, in *UnshareRecipeRequest, opts ...grpc.CallOption) (*UnshareRecipeResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UnshareRecipeResponse)
+	err := c.cc.Invoke(ctx, RecipeService_UnshareRecipe_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *recipeServiceClient) TransferOwnership(ctx context.Context, in *TransferOwnershipRequest, opts ...grpc.CallOption) (*TransferOwnershipResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(TransferOwnershipResponse)
+	err := c.cc.Invoke(ctx, RecipeService_TransferOwnership_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // RecipeServiceServer is the server API for RecipeService service.
 // All implementations must embed UnimplementedRecipeServiceServer
 // for forward compatibility.
@@ -119,8 +147,14 @@ type RecipeServiceServer interface {
 	ListRecipes(context.Context, *ListRecipesRequest) (*ListRecipesResponse, error)
 	UpdateRecipe(context.Context, *UpdateRecipeRequest) (*UpdateRecipeResponse, error)
 	ChangeVisibility(context.Context, *ChangeVisibilityRequest) (*ChangeVisibilityResponse, error)
-	// レシピを他のユーザーに relation で共有する（owner だけ）。共有相手は private でも閲覧・編集できる。
+	// レシピを他のユーザーに共有する（owner だけ）。共有相手は private でも閲覧・編集できる。
+	// 共有で渡せる relation は editor だけ（owner は渡せない）。相手は存在するユーザーで、
+	// まだこのレシピに何の relation も持たない人に限る。
 	ShareRecipe(context.Context, *ShareRecipeRequest) (*ShareRecipeResponse, error)
+	// 共有を解除する（owner だけ）。外せるのは editor だけで、owner は外せない（移譲する）。
+	UnshareRecipe(context.Context, *UnshareRecipeRequest) (*UnshareRecipeResponse, error)
+	// owner を別のユーザーに移す（owner だけ）。元の owner は editor になる。
+	TransferOwnership(context.Context, *TransferOwnershipRequest) (*TransferOwnershipResponse, error)
 	mustEmbedUnimplementedRecipeServiceServer()
 }
 
@@ -148,6 +182,12 @@ func (UnimplementedRecipeServiceServer) ChangeVisibility(context.Context, *Chang
 }
 func (UnimplementedRecipeServiceServer) ShareRecipe(context.Context, *ShareRecipeRequest) (*ShareRecipeResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ShareRecipe not implemented")
+}
+func (UnimplementedRecipeServiceServer) UnshareRecipe(context.Context, *UnshareRecipeRequest) (*UnshareRecipeResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UnshareRecipe not implemented")
+}
+func (UnimplementedRecipeServiceServer) TransferOwnership(context.Context, *TransferOwnershipRequest) (*TransferOwnershipResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method TransferOwnership not implemented")
 }
 func (UnimplementedRecipeServiceServer) mustEmbedUnimplementedRecipeServiceServer() {}
 func (UnimplementedRecipeServiceServer) testEmbeddedByValue()                       {}
@@ -278,6 +318,42 @@ func _RecipeService_ShareRecipe_Handler(srv interface{}, ctx context.Context, de
 	return interceptor(ctx, in, info, handler)
 }
 
+func _RecipeService_UnshareRecipe_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UnshareRecipeRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(RecipeServiceServer).UnshareRecipe(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: RecipeService_UnshareRecipe_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(RecipeServiceServer).UnshareRecipe(ctx, req.(*UnshareRecipeRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _RecipeService_TransferOwnership_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(TransferOwnershipRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(RecipeServiceServer).TransferOwnership(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: RecipeService_TransferOwnership_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(RecipeServiceServer).TransferOwnership(ctx, req.(*TransferOwnershipRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // RecipeService_ServiceDesc is the grpc.ServiceDesc for RecipeService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -308,6 +384,14 @@ var RecipeService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ShareRecipe",
 			Handler:    _RecipeService_ShareRecipe_Handler,
+		},
+		{
+			MethodName: "UnshareRecipe",
+			Handler:    _RecipeService_UnshareRecipe_Handler,
+		},
+		{
+			MethodName: "TransferOwnership",
+			Handler:    _RecipeService_TransferOwnership_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

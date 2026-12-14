@@ -35,12 +35,49 @@ func (q *Queries) CreateTuple(ctx context.Context, arg CreateTupleParams) error 
 	return err
 }
 
+const deleteOwnerTuple = `-- name: DeleteOwnerTuple :execrows
+DELETE FROM relation_tuples
+WHERE object_type = $1 AND object_id = $2 AND user_id = $3 AND relation = 'owner'
+`
+
+type DeleteOwnerTupleParams struct {
+	ObjectType string
+	ObjectID   string
+	UserID     string
+}
+
+// user_id が持つ owner の tuple を消し、消した行数を返す（0 なら owner ではなかった）。
+func (q *Queries) DeleteOwnerTuple(ctx context.Context, arg DeleteOwnerTupleParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteOwnerTuple, arg.ObjectType, arg.ObjectID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteTuple = `-- name: DeleteTuple :exec
 DELETE FROM relation_tuples WHERE id = $1
 `
 
 func (q *Queries) DeleteTuple(ctx context.Context, id uuid.UUID) error {
 	_, err := q.db.Exec(ctx, deleteTuple, id)
+	return err
+}
+
+const deleteUserTuples = `-- name: DeleteUserTuples :exec
+DELETE FROM relation_tuples
+WHERE object_type = $1 AND object_id = $2 AND user_id = $3
+`
+
+type DeleteUserTuplesParams struct {
+	ObjectType string
+	ObjectID   string
+	UserID     string
+}
+
+// user_id がそのオブジェクトに持つ tuple をすべて消す。
+func (q *Queries) DeleteUserTuples(ctx context.Context, arg DeleteUserTuplesParams) error {
+	_, err := q.db.Exec(ctx, deleteUserTuples, arg.ObjectType, arg.ObjectID, arg.UserID)
 	return err
 }
 

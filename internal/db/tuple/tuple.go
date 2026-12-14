@@ -12,11 +12,69 @@ import (
 )
 
 type store struct {
+	pool    *pgxpool.Pool
 	queries *gen.Queries
 }
 
 func NewStore(pool *pgxpool.Pool) authz.Storage {
-	return &store{queries: gen.New(pool)}
+	return &store{pool: pool, queries: gen.New(pool)}
+}
+
+func (s *store) TransferOwner(
+	ctx context.Context,
+	objectType authz.ObjectType,
+	objectID string,
+	from, to string,
+) error {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(ctx) }() // Commit 済みなら何もしない
+
+	q := s.queries.WithTx(tx)
+
+	// owner の tuple を消せなければ、from は owner ではない（同時の別の移譲が先に通った場合も含む）
+	n, err := q.DeleteOwnerTuple(ctx, gen.DeleteOwnerTupleParams{
+		ObjectType: objectType.String(),
+		ObjectID:   objectID,
+		UserID:     from,
+	})
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return authz.ErrPermissionDenied
+	}
+
+	// ユーザーごとの relation は高々 1 つ。to がもともと持っていた relation（editor）は置き換える
+	if err := q.DeleteUserTuples(ctx, gen.DeleteUserTuplesParams{
+		ObjectType: objectType.String(),
+		ObjectID:   objectID,
+		UserID:     to,
+	}); err != nil {
+		return err
+	}
+
+	for _, t := range []struct {
+		relation authz.Relation
+		userID   string
+	}{
+		{authz.RelOwner, to},
+		{authz.RelEditor, from},
+	} {
+		if err := q.CreateTuple(ctx, gen.CreateTupleParams{
+			ID:         uuid.New(),
+			ObjectType: objectType.String(),
+			ObjectID:   objectID,
+			Relation:   t.relation.String(),
+			UserID:     t.userID,
+		}); err != nil {
+			return err
+		}
+	}
+
+	return tx.Commit(ctx)
 }
 
 func (s *store) CreateTuple(ctx context.Context, tuple *authz.Tuple) error {

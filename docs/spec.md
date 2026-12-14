@@ -1,13 +1,12 @@
-# レシピの認可: 仕様（現状）
+# レシピの認可: 仕様
 
-[spec-template.md](spec-template.md) の形で、2026-12-13 時点のコードから書き起こした現状仕様。
-**これは「コードがそうなっている」の記録で、「そうあるべき」ではない。** 意図と違うものは [破れ] / `未決` として残してある。
-[破れ] のうち I1・I2・I6・I8・I10 は、[spec_test.go](../internal/app/recipe/command/spec_test.go) で再現を確かめた
-（command 層をメモリ上のフェイクで動かしたもの。DB は使っていない）。I9 は「操作がない」ことそのもので、テスト不要。それ以外の根拠はコードを読んだ推論。
+[spec-template.md](spec-template.md) の形で、2026-12-13 時点のコードから書き起こし、同日に決めた方針で実装を直した仕様。
+不変条件の [破れ] は、直す前のコードで [spec_test.go](../internal/app/recipe/command/spec_test.go) に再現した。いまは同じテストが「破れないこと」を確かめる。
+このテストは command 層をメモリ上のフェイクで動かすもので、**DB は使っていない**（トランザクションと列ごとの UPDATE の SQL は、実 DB では確かめていない）。
 
 ## 決定事項（2026-12-13）
 
-現状仕様との差分。実装はまだ変えていない。`状態` 列が [破れ] のままの不変条件は、この決定で「保つべきもの」になる。
+現状仕様との差分。**実装済み**（下の不変条件の状態欄を参照）。
 
 | 項目 | 決定 | 影響 |
 |---|---|---|
@@ -29,7 +28,8 @@ Lean に写して見つかった追加の決定（別リポジトリ rebac-lean 
 | I2 原子性 | **1 つのトランザクション**。`CreateRecipe` は recipe と owner の tuple を同時に書く。`TransferOwnership` も同じ | `Storage` がトランザクションを扱えるように設計を変える |
 | 移譲後の元 owner | **editor にする** | 契約の仮置きを確定。Lean の `transfer` と一致 |
 
-まだ決めていないこと: B3（不正な tuple が一覧を止める）、`UnshareRecipe` の冪等性、移譲先が存在しないときのエラー名。
+実装で決めたこと: `UnshareRecipe` は解除済みなら NotShared（冪等にしない）。移譲先が存在しないときは TargetUserNotFound、自分への移譲は SameOwner。
+まだ決めていないこと: B3（不正な tuple が一覧を止める）、DB に (recipe, user) の一意制約を足すか。
 
 ## 0. 全体
 
@@ -61,16 +61,16 @@ tuple は (RecipeID, Relation, UserID) で一意（同じ組は 2 つ持てな�
 
 | ID | 文 | 状態 | 根拠・反例 |
 |---|---|---|---|
-| I1 | どの操作の後でも、各レシピの owner はちょうど 1 人 | **[破れ]** | `ShareRecipe(relation=owner)` で 2 人以上になる。同じユーザーに editor と owner の両方も付く |
-| I2 | 各レシピで、作成者は owner である | **[破れ]** | `CreateRecipe` は recipe と tuple を別々に書く。tuple の書き込みが失敗すると owner のいないレシピが残る |
+| I1 | どの操作の後でも、各レシピの owner はちょうど 1 人 | [成立]（実装済み） | `NewShareableRelation` が owner を拒否する。ロールを持つ人への共有は AlreadyExists。移譲は 1 つのトランザクション。`TestSpec_I1_*`、Lean の `reachable_inv`。DB に「(object, user) で一意」の制約はないので、同じユーザーへの同時の共有は競合しうる |
+| I2 | 各レシピに、owner の tuple がちょうど 1 つある（作成直後は作成者。移譲後は作成者と別になりうる） | [成立]（実装済み。ただし文を「owner の tuple がちょうど 1 つ」に置き換えた） | `CreateWithOwner` が recipe と tuple を 1 つのトランザクションで書く。移譲後は作成者と owner が別になる。トランザクションは実 DB では未確認 |
 | I3 | `Get` で見えるレシピは `List`（全ページ）に出る。逆も成り立つ | [成立]（Lean で証明済み: rebac-lean の `List.lean`。公開範囲が link でないとき） | どちらも「public または edit 権限あり」で、edit 権限の relation 集合を共有する |
 | I4 | edit 権限・share・manage は公開範囲に依存しない | [成立] | 権限は tuple だけで決まる |
 | I5 | share と manage を持つのは owner だけ | [成立] | `permissionRelations` |
-| I6 | 閲覧できないレシピは、存在しないレシピと外から区別できない | **[破れ]** | `UpdateRecipe` は存在確認が先で、権限のない人にも存在が分かる |
+| I6 | 閲覧できないレシピは、存在しないレシピと外から区別できない | [成立]（実装済み） | `UpdateRecipe` も権限確認が先。`TestSpec_I6_*` |
 | I7 | edit 権限を持てば閲覧できる | [成立] | edit 権限 ⇒ SQL の `can_edit` が真 |
-| I8 | `UpdateRecipe` が変えるのは title と description だけ | **[破れ]** | visibility も書き戻すので、同時の `ChangeVisibility` が古い値に戻される |
-| I9 | 付けた権限は取り消せる | **[破れ]** | tuple を消す操作がない（`DeleteTuple` は未使用） |
-| I10 | 存在しないユーザーに権限を付けられない | **[破れ]** | `targetUserID` を確かめていない。tuple に外部キーもない |
+| I8 | `UpdateRecipe` が変えるのは title と description だけ | [成立]（実装済み） | `UPDATE` を列ごとに分けた（`UpdateRecipeContent` / `UpdateRecipeVisibility`）。`TestSpec_I8_*`。同じ列の同時更新は後勝ち（許容）|
+| I9 | 付けた権限は取り消せる | [成立]（実装済み） | `UnshareRecipe`（editor を外す）と `TransferOwnership`（owner を移す）を足した。`TestSpec_Unshare`・`TestSpec_Transfer`|
+| I10 | 存在しないユーザーに権限を付けられない | [成立]（実装済み） | `ShareRecipe`・`TransferOwnership` が `users.Exists` で確かめる。`TestSpec_I10_*`|
 
 ### 0.4 判定表
 
@@ -109,9 +109,9 @@ tuple は (RecipeID, Relation, UserID) で一意（同じ組は 2 つ持てな�
 エラー:   ドメインのエラーは返さない。永続化の失敗は内部エラー
           （actor が users にいない場合も外部キー違反の内部エラー）
 
-不変条件への影響: I2: 途中失敗で破る
-原子性:   recipe の書き込みと tuple の書き込みは別々。トランザクションなし。
-          tuple が失敗すると、owner のいない recipe が残る
+不変条件への影響: I2 を保つ
+原子性:   recipe の書き込みと owner の tuple の書き込みは 1 つのトランザクション（`CreateWithOwner`）。
+          どちらかが失敗すると、どちらも残らない
 並行:     id は UUIDv7 で衝突しない
 未決:     title / description の検証（空・長さ）は handler に任せているか
 ```
@@ -125,17 +125,17 @@ tuple は (RecipeID, Relation, UserID) で一意（同じ組は 2 つ持てな�
 事前条件: recipe が存在する
           actor が edit 権限を持つ
 事後条件: recipe の title と description が置き換わる
-          ※ 実装は visibility も取得した値で書き戻す（I8）
+          visibility など、ほかの列は変わらない（title と description の 2 列だけを UPDATE する）
 
 エラー（返す順）:
-  1. NotFound          — recipe が存在しない
-  2. PermissionDenied  — edit 権限がない
-  ※ 順序が他の操作と逆（I6）。権限のない人に存在が分かる
+  1. PermissionDenied  — edit 権限がない（recipe が存在しない場合も同じ）
+  2. NotFound          — edit 権限はあるが recipe が存在しない
+  ※ 権限確認が先（I6）。ほかの操作と同じ順序
 
-不変条件への影響: I6, I8 を破る
-原子性:   取得 → 判定 → 更新の 3 手。ロックなし
-並行:     同時に ChangeVisibility が走ると、visibility が古い値に戻る
-未決:     この順序は意図か。Update は visibility を触らない形にするか
+不変条件への影響: I6, I8 を保つ
+原子性:   判定 → 取得 → 更新の 3 手。ロックなし
+並行:     同時に ChangeVisibility が走っても、visibility は戻らない（列が別）。同じ列の同時更新は後勝ち
+未決:     なし
 ```
 
 ### GetRecipe(actor, recipe)
@@ -186,7 +186,7 @@ tuple は (RecipeID, Relation, UserID) で一意（同じ組は 2 つ持てな�
           actor が owner
           recipe が存在する
 事後条件: recipe の visibility が置き換わる。ほかは変わらない
-          ※ 実装は取得したレシピ全体を書き戻す
+          title と description など、ほかの列は変わらない（visibility の 1 列だけを UPDATE する）
 
 エラー（返す順）:
   1. InvalidVisibility — 不正な値
@@ -194,10 +194,10 @@ tuple は (RecipeID, Relation, UserID) で一意（同じ組は 2 つ持てな�
   3. NotFound          — owner だが recipe が存在しない
   ※ 2 が 3 より先: 存在を権限のない人に見せない
 
-不変条件への影響: I6 を保つ。I8（Update との競合）に関わる
-原子性:   取得 → 更新の 2 手。ロックなし。title / description を同時に更新されると、古い値に戻る
-並行:     UpdateRecipe との競合（上記）
-未決:     visibility だけを更新する形にするか
+不変条件への影響: I6, I8 を保つ
+原子性:   判定 → 取得 → 更新の 3 手。ロックなし
+並行:     同時に UpdateRecipe が走っても、title / description は戻らない（列が別）。同じ列の同時更新は後勝ち
+未決:     なし
 ```
 
 ### ShareRecipe(actor, recipe, target, relation)
@@ -206,27 +206,30 @@ tuple は (RecipeID, Relation, UserID) で一意（同じ組は 2 つ持てな�
 目的:     recipe を target に relation で共有する
 権限:     share（owner だけ）
 
-事前条件: relation ∈ {owner, editor}
+事前条件: relation = editor（owner は渡せない）
           actor が owner
           recipe が存在する
-事後条件: tuple (recipe, relation, target) が 1 つ増える。ほかは変わらない
+          target が存在するユーザー
+          target がこの recipe に何の relation も持たない
+事後条件: tuple (recipe, editor, target) が 1 つ増える。ほかは変わらない
 
 エラー（返す順）:
-  1. UnknownRelation   — relation が owner / editor でない
-  2. PermissionDenied  — owner でない（recipe が存在しない場合も同じ）
-  3. NotFound          — owner だが recipe が存在しない
-  4. AlreadyExists     — 同じ (recipe, relation, target) がある
+  1. UnknownRelation    — relation が editor でない（owner を含む）
+  2. PermissionDenied   — owner でない（recipe が存在しない場合も同じ）
+  3. NotFound           — owner だが recipe が存在しない
+  4. TargetUserNotFound — target のユーザーが存在しない
+  5. AlreadyExists      — target がすでにこの recipe に relation を持つ（owner 自身を含む）
 
-不変条件への影響: I1 を破る（relation=owner を渡せる）。I10 を破る（target を確かめない）
-決定済みの変更: relation は editor だけにする（owner は UnknownRelation）。target の存在を確かめる
-原子性:   tuple の書き込み 1 回
+不変条件への影響: I1, I10 を保つ
+原子性:   「target が relation を持たない」の確認と tuple の書き込みは別々。
+          DB の unique 制約は (recipe, relation, user) なので、同じユーザーへの別の relation の同時の共有は競合しうる
 並行:     同じ共有の同時実行は unique 制約で片方が AlreadyExists
-未決:     relation=owner を共有で渡してよいか。target の存在確認。editor を持つ人に owner を足したら editor は残すか
+未決:     DB に (recipe, user) の一意制約を足すか（要マイグレーション。既存データに 2 つ持つ人がいないかの確認が要る）
 ```
 
 ---
 
-### UnshareRecipe(actor, recipe, target)  ※新規（決定済み・未実装）
+### UnshareRecipe(actor, recipe, target)  ※新規（実装済み）
 
 ```
 目的:     target の editor の共有を外す
@@ -241,16 +244,16 @@ tuple は (RecipeID, Relation, UserID) で一意（同じ組は 2 つ持てな�
 エラー（返す順）:
   1. PermissionDenied — owner でない（recipe が存在しない場合も同じ）
   2. NotFound         — owner だが recipe が存在しない
-  3. NotShared        — target が editor でない（owner を指した場合も含む）
-  ※ 3 の名前と、owner を指したときに別のエラーにするかは未決
+  3. NotShared        — target が editor でない（共有されていない場合と、owner を指した場合）
 
 不変条件への影響: I1 を保つ（owner の tuple は消えない）。I9 を満たす
 原子性:   tuple の削除 1 回
 並行:     同じ解除の同時実行は、片方が NotShared になる
-未決:     解除済みを成功（冪等）にするか NotShared にするか
+決めたこと: 解除済みは NotShared（冪等にはしない）。owner を指したときも NotShared
+未決:     なし
 ```
 
-### TransferOwnership(actor, recipe, newOwner)  ※新規（決定済み・未実装）
+### TransferOwnership(actor, recipe, newOwner)  ※新規（実装済み）
 
 ```
 目的:     owner を newOwner に移す
@@ -261,21 +264,21 @@ tuple は (RecipeID, Relation, UserID) で一意（同じ組は 2 つ持てな�
           newOwner が存在するユーザー（I10）
           newOwner ≠ actor
 事後条件: owner の tuple が (recipe, owner, actor) から (recipe, owner, newOwner) に変わる
-          元 owner は editor になる
+          元 owner は editor になる（決定済み）
           newOwner がもともと editor なら、その editor の tuple は消える（owner と editor を併せ持たない）
           recipes の作成者は変わらない
 
 エラー（返す順）:
   1. PermissionDenied — owner でない（recipe が存在しない場合も同じ）
   2. NotFound         — owner だが recipe が存在しない
-  3. NotFound(user)   — newOwner が存在しない（recipe の NotFound と区別するか未決）
-  4. InvalidArgument  — newOwner = actor
+  3. TargetUserNotFound — newOwner が存在しない（recipe の NotFound とはエラーの名前を分けた）
+  4. SameOwner          — newOwner = actor
 
 不変条件への影響: I1 を保つ（移譲の前後で owner はちょうど 1 人）
-原子性:   **1 つのトランザクションにする必要がある**。owner の tuple を消してから足す間に、owner が 0 人になる瞬間がある。
-          別々に書くと、途中の失敗で owner のいないレシピが残る（I2 と同じ問題）
-並行:     同時の移譲は、片方が PermissionDenied になる（actor が owner でなくなるため）。トランザクションの分離レベルに依存する
-未決:     元 owner を editor にするか外すか。再現テストの方針（途中失敗・並行）
+原子性:   1 つのトランザクション（`TransferOwner`）。owner の tuple を消す・newOwner の tuple を消す・owner と editor を足す、を一度に行う。
+          owner の tuple を消せなければ（0 行）PermissionDenied にして何も変えない
+並行:     同時の移譲は、後から来たほうが owner の tuple の行ロックを待ち、0 行になって PermissionDenied になる
+未決:     トランザクションと並行の挙動は、実 DB では確かめていない（フェイクの契約のみ）
 ```
 
 ## 2. 範囲外・未対応（判断が要るもの）
@@ -283,7 +286,7 @@ tuple は (RecipeID, Relation, UserID) で一意（同じ組は 2 つ持てな�
 | ID | 内容 | 状態 |
 |---|---|---|
 | A4 | レシピの削除。delete 権限は定義されているが操作がない | 範囲外（決定済み） |
-| D3 | 共有の解除、owner の移譲 | 決定済み: 足す（下の契約） |
+| D3 | 共有の解除、owner の移譲 | 実装済み（`UnshareRecipe`・`TransferOwnership`） |
 | D4 | 最後の owner を外せるか | 解消: owner を外す手段が移譲だけなので起きない |
 | A5 | 閲覧だけを許す relation（viewer）。以前入れて外した | 範囲外（commit 2619dab, c4cf106） |
 | B3 | 不正な tuple が一覧を止める | 未決 |
