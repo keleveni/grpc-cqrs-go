@@ -14,8 +14,14 @@ service RecipeService {
   rpc ListRecipes(ListRecipesRequest) returns (ListRecipesResponse);
   rpc UpdateRecipe(UpdateRecipeRequest) returns (UpdateRecipeResponse);
   rpc ChangeVisibility(ChangeVisibilityRequest) returns (ChangeVisibilityResponse);
-  // レシピを他のユーザーに relation で共有する（owner だけ）。共有相手は private でも閲覧・編集できる。
+  // レシピを他のユーザーに共有する（owner だけ）。共有相手は private でも閲覧・編集できる。
+  // 共有で渡せる relation は editor だけ（owner は渡せない）。相手は存在するユーザーで、
+  // まだこのレシピに何の relation も持たない人に限る。
   rpc ShareRecipe(ShareRecipeRequest) returns (ShareRecipeResponse);
+  // 共有を解除する（owner だけ）。外せるのは editor だけで、owner は外せない（移譲する）。
+  rpc UnshareRecipe(UnshareRecipeRequest) returns (UnshareRecipeResponse);
+  // owner を別のユーザーに移す（owner だけ）。元の owner は editor になる。
+  rpc TransferOwnership(TransferOwnershipRequest) returns (TransferOwnershipResponse);
 }
 
 enum Visibility {
@@ -26,7 +32,7 @@ enum Visibility {
   reserved "VISIBILITY_RESTRICTED";
 }
 
-// 共有相手に与えるレシピとの関係（owner ⊃ editor）
+// レシピとの関係（owner ⊃ editor）。ShareRecipe で渡せるのは editor だけ。
 enum Relation {
   RELATION_UNSPECIFIED = 0;
   reserved 1;
@@ -117,3 +123,17 @@ message ShareRecipeRequest {
 }
 
 message ShareRecipeResponse {}
+
+message UnshareRecipeRequest {
+  string id = 1 [(buf.validate.field).string.uuid = true];
+  string target_user_id = 2 [(buf.validate.field).required = true];
+}
+
+message UnshareRecipeResponse {}
+
+message TransferOwnershipRequest {
+  string id = 1 [(buf.validate.field).string.uuid = true];
+  string new_owner_user_id = 2 [(buf.validate.field).required = true];
+}
+
+message TransferOwnershipResponse {}

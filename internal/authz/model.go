@@ -75,6 +75,16 @@ func NewRelation(relation string) (Relation, error) {
 	}
 }
 
+// NewShareableRelation は共有で相手に渡せる relation を返す。
+// owner は共有では渡せない（owner はちょうど 1 人で、変えるのは移譲だけ）ので、owner は ErrUnknownRelation になる。
+func NewShareableRelation(relation string) (Relation, error) {
+	if relation == RelOwner.String() {
+		return "", ErrUnknownRelation
+	}
+
+	return NewRelation(relation)
+}
+
 type Permission int
 
 const (

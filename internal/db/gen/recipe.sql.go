@@ -170,25 +170,36 @@ func (q *Queries) ListViewableRecipes(ctx context.Context, arg ListViewableRecip
 	return items, nil
 }
 
-const updateRecipe = `-- name: UpdateRecipe :exec
+const updateRecipeContent = `-- name: UpdateRecipeContent :exec
 UPDATE recipes
-SET title = $2, description = $3, visibility = $4, updated_at = now()
+SET title = $2, description = $3, updated_at = now()
 WHERE id = $1
 `
 
-type UpdateRecipeParams struct {
+type UpdateRecipeContentParams struct {
 	ID          uuid.UUID
 	Title       string
 	Description string
-	Visibility  Visibility
 }
 
-func (q *Queries) UpdateRecipe(ctx context.Context, arg UpdateRecipeParams) error {
-	_, err := q.db.Exec(ctx, updateRecipe,
-		arg.ID,
-		arg.Title,
-		arg.Description,
-		arg.Visibility,
-	)
+// 更新は列ごとに分ける。全列を書き戻すと、同時に走る別の更新を古い値で戻してしまう。
+func (q *Queries) UpdateRecipeContent(ctx context.Context, arg UpdateRecipeContentParams) error {
+	_, err := q.db.Exec(ctx, updateRecipeContent, arg.ID, arg.Title, arg.Description)
+	return err
+}
+
+const updateRecipeVisibility = `-- name: UpdateRecipeVisibility :exec
+UPDATE recipes
+SET visibility = $2, updated_at = now()
+WHERE id = $1
+`
+
+type UpdateRecipeVisibilityParams struct {
+	ID         uuid.UUID
+	Visibility Visibility
+}
+
+func (q *Queries) UpdateRecipeVisibility(ctx context.Context, arg UpdateRecipeVisibilityParams) error {
+	_, err := q.db.Exec(ctx, updateRecipeVisibility, arg.ID, arg.Visibility)
 	return err
 }

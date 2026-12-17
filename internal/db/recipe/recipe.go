@@ -9,26 +9,50 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/kodaikumatani/grpc-cqrs-go/internal/app/recipe/command"
 	"github.com/kodaikumatani/grpc-cqrs-go/internal/app/recipe/entity"
+	"github.com/kodaikumatani/grpc-cqrs-go/internal/authz"
 	"github.com/kodaikumatani/grpc-cqrs-go/internal/db/gen"
 )
 
 // store は recipe の command.Storage 実装。
 type store struct {
+	pool    *pgxpool.Pool
 	queries *gen.Queries
 }
 
 func NewStore(pool *pgxpool.Pool) command.Storage {
-	return &store{queries: gen.New(pool)}
+	return &store{pool: pool, queries: gen.New(pool)}
 }
 
-func (s *store) Create(ctx context.Context, rec *entity.Recipe) error {
-	return s.queries.CreateRecipe(ctx, gen.CreateRecipeParams{
+func (s *store) CreateWithOwner(ctx context.Context, rec *entity.Recipe, owner *authz.Tuple) error {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(ctx) }() // Commit 済みなら何もしない
+
+	q := s.queries.WithTx(tx)
+
+	if err := q.CreateRecipe(ctx, gen.CreateRecipeParams{
 		ID:          rec.ID(),
 		UserID:      rec.UserID(),
 		Title:       rec.Title(),
 		Description: rec.Description(),
 		Visibility:  gen.Visibility(rec.Visibility().String()),
-	})
+	}); err != nil {
+		return err
+	}
+
+	if err := q.CreateTuple(ctx, gen.CreateTupleParams{
+		ID:         owner.ID(),
+		ObjectType: owner.ObjectType().String(),
+		ObjectID:   owner.ObjectID(),
+		Relation:   owner.Relation().String(),
+		UserID:     owner.UserID(),
+	}); err != nil {
+		return err
+	}
+
+	return tx.Commit(ctx)
 }
 
 func (s *store) Get(ctx context.Context, id uuid.UUID) (*entity.Recipe, error) {
@@ -54,11 +78,17 @@ func (s *store) Get(ctx context.Context, id uuid.UUID) (*entity.Recipe, error) {
 	), nil
 }
 
-func (s *store) Update(ctx context.Context, rec *entity.Recipe) error {
-	return s.queries.UpdateRecipe(ctx, gen.UpdateRecipeParams{
+func (s *store) UpdateContent(ctx context.Context, rec *entity.Recipe) error {
+	return s.queries.UpdateRecipeContent(ctx, gen.UpdateRecipeContentParams{
 		ID:          rec.ID(),
 		Title:       rec.Title(),
 		Description: rec.Description(),
-		Visibility:  gen.Visibility(rec.Visibility().String()),
+	})
+}
+
+func (s *store) UpdateVisibility(ctx context.Context, rec *entity.Recipe) error {
+	return s.queries.UpdateRecipeVisibility(ctx, gen.UpdateRecipeVisibilityParams{
+		ID:         rec.ID(),
+		Visibility: gen.Visibility(rec.Visibility().String()),
 	})
 }

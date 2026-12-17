@@ -7,9 +7,15 @@ SELECT id, user_id, title, description, visibility
 FROM recipes
 WHERE id = $1;
 
--- name: UpdateRecipe :exec
+-- 更新は列ごとに分ける。全列を書き戻すと、同時に走る別の更新を古い値で戻してしまう。
+-- name: UpdateRecipeContent :exec
 UPDATE recipes
-SET title = $2, description = $3, visibility = $4, updated_at = now()
+SET title = $2, description = $3, updated_at = now()
+WHERE id = $1;
+
+-- name: UpdateRecipeVisibility :exec
+UPDATE recipes
+SET visibility = $2, updated_at = now()
 WHERE id = $1;
 
 -- 閲覧の条件（公開範囲ごとに必要な権限）は、この 2 つのクエリ（GetViewableRecipe / ListViewableRecipes）だけが持つ。

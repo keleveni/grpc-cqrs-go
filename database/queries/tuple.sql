@@ -17,3 +17,13 @@ FROM relation_tuples
 WHERE object_type = sqlc.arg('object_type')
   AND user_id = sqlc.arg('user_id')
   AND relation = ANY(sqlc.arg('relations')::text[]);
+
+-- name: DeleteOwnerTuple :execrows
+-- user_id が持つ owner の tuple を消し、消した行数を返す（0 なら owner ではなかった）。
+DELETE FROM relation_tuples
+WHERE object_type = $1 AND object_id = $2 AND user_id = $3 AND relation = 'owner';
+
+-- name: DeleteUserTuples :exec
+-- user_id がそのオブジェクトに持つ tuple をすべて消す。
+DELETE FROM relation_tuples
+WHERE object_type = $1 AND object_id = $2 AND user_id = $3;

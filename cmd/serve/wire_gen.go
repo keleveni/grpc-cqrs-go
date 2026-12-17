@@ -33,8 +33,9 @@ func initializeServices(ctx context.Context, dsn string) (*services, func(), err
 	}
 	storage := recipe.NewStore(pool)
 	authzStorage := tuple.NewStore(pool)
+	users := user.NewExistence(pool)
 	checker := authz.NewChecker(authzStorage)
-	commandCommand := command.NewCommand(storage, authzStorage, checker)
+	commandCommand := command.NewCommand(storage, authzStorage, users, checker)
 	queryQuery := query.NewQuery(pool, checker)
 	recipeServiceServer := recipe2.NewHandler(commandCommand, queryQuery)
 	commandStorage := user.NewStore(pool)

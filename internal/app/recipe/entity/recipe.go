@@ -6,7 +6,11 @@ import (
 	"github.com/cockroachdb/errors"
 )
 
-var ErrRecipeNotFound = errors.New("recipe not found")
+var (
+	ErrRecipeNotFound = errors.New("recipe not found")
+	// ErrTargetUserNotFound は共有・移譲の相手のユーザーが存在しないとき。
+	ErrTargetUserNotFound = errors.New("target user not found")
+)
 
 type Recipe struct {
 	id          uuid.UUID

@@ -23,6 +23,9 @@ const (
 	msgInvalidPageToken  = "invalid page token"
 	msgInvalidRelation   = "invalid relation"
 	msgAlreadyShared     = "recipe already shared with this user"
+	msgTargetNotFound    = "target user not found"
+	msgNotShared         = "recipe is not shared with this user"
+	msgSameOwner         = "new owner is the current owner"
 )
 
 // defaultPageSize は ListRecipes で page_size が 0 のときの件数（上限は proto のルールで 100）。
@@ -228,6 +231,8 @@ func (h *handler) ShareRecipe(
 			return nil, grpcerr.WithStatus(err, codes.InvalidArgument, msgInvalidRelation)
 		case errors.Is(err, entity.ErrRecipeNotFound):
 			return nil, grpcerr.WithStatus(err, codes.NotFound, msgRecipeNotFound)
+		case errors.Is(err, entity.ErrTargetUserNotFound):
+			return nil, grpcerr.WithStatus(err, codes.NotFound, msgTargetNotFound)
 		case errors.Is(err, authz.ErrAlreadyExists):
 			return nil, grpcerr.WithStatus(err, codes.AlreadyExists, msgAlreadyShared)
 		default:
@@ -236,6 +241,64 @@ func (h *handler) ShareRecipe(
 	}
 
 	return &pb.ShareRecipeResponse{}, nil
+}
+
+func (h *handler) UnshareRecipe(
+	ctx context.Context,
+	in *pb.UnshareRecipeRequest,
+) (*pb.UnshareRecipeResponse, error) {
+	id, err := uuid.Parse(in.GetId())
+	if err != nil {
+		return nil, grpcerr.WithStatus(err, codes.InvalidArgument, err.Error())
+	}
+
+	userID, err := identity.UserID(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := h.command.UnshareRecipe(ctx, userID, id, in.GetTargetUserId()); err != nil {
+		switch {
+		case errors.Is(err, entity.ErrRecipeNotFound):
+			return nil, grpcerr.WithStatus(err, codes.NotFound, msgRecipeNotFound)
+		case errors.Is(err, authz.ErrNotShared):
+			return nil, grpcerr.WithStatus(err, codes.NotFound, msgNotShared)
+		default:
+			return nil, err
+		}
+	}
+
+	return &pb.UnshareRecipeResponse{}, nil
+}
+
+func (h *handler) TransferOwnership(
+	ctx context.Context,
+	in *pb.TransferOwnershipRequest,
+) (*pb.TransferOwnershipResponse, error) {
+	id, err := uuid.Parse(in.GetId())
+	if err != nil {
+		return nil, grpcerr.WithStatus(err, codes.InvalidArgument, err.Error())
+	}
+
+	userID, err := identity.UserID(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := h.command.TransferOwnership(ctx, userID, id, in.GetNewOwnerUserId()); err != nil {
+		switch {
+		case errors.Is(err, entity.ErrRecipeNotFound):
+			return nil, grpcerr.WithStatus(err, codes.NotFound, msgRecipeNotFound)
+		case errors.Is(err, entity.ErrTargetUserNotFound):
+			return nil, grpcerr.WithStatus(err, codes.NotFound, msgTargetNotFound)
+		case errors.Is(err, authz.ErrSameOwner):
+			return nil, grpcerr.WithStatus(err, codes.InvalidArgument, msgSameOwner)
+		default:
+			return nil, err
+		}
+	}
+
+	return &pb.TransferOwnershipResponse{}, nil
 }
 
 // visibilityFromPb は pb の Visibility を、ユースケースに渡す公開範囲の文字列にする。

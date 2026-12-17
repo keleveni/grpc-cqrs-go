@@ -6,4 +6,5 @@ import (
 
 var Set = wire.NewSet(
 	NewStore,
+	NewExistence,
 )

@@ -22,6 +22,10 @@ func (f fakeStorage) CreateTuple(context.Context, *Tuple) error { return nil }
 
 func (f fakeStorage) DeleteTuple(context.Context, uuid.UUID) error { return nil }
 
+func (f fakeStorage) TransferOwner(context.Context, ObjectType, string, string, string) error {
+	return nil
+}
+
 func (f fakeStorage) ListRelations(
 	_ context.Context,
 	objectType ObjectType,
