@@ -438,6 +438,21 @@ func (u *Command) UpdateRecipe() error {
 `,
 		}, 1)
 
+		// 権限確認をまったくしない Get* も違反にする
+		assertViolations(t, "authz-check-before-get", map[string]string{
+			"internal/app/recipe/command/command.go": `package command
+type Command struct{}
+func (u *Command) UpdateRecipe() error {
+	_, _ = u.storage.Get()
+	return nil
+}
+func (u *Command) ChangeVisibility() error {
+	_, _ = u.storage.GetByID()
+	return nil
+}
+`,
+		}, 2)
+
 		assertViolations(t, "authz-check-before-get", map[string]string{
 			"internal/app/recipe/command/command.go": `package command
 type Command struct{}
@@ -445,6 +460,9 @@ func (u *Command) UpdateRecipe() error {
 	_ = u.checker.CanEditRecipe()
 	_, _ = u.storage.Get()
 	return nil
+}
+func (u *Command) CreateRecipe() error {
+	return u.storage.CreateWithOwner()
 }
 `,
 		}, 0)

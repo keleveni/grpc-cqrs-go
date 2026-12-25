@@ -77,7 +77,8 @@ func checkAuthzCheckBeforeGet(repo *Repo) []Violation {
 						firstCan = call.Pos()
 					}
 				}
-				if method == "Get" && isFieldNamed(sel.X, "storage") {
+				// Get だけでなく GetByID のような Get* もレシピの有無を明かしうるので対象にする
+				if strings.HasPrefix(method, "Get") && isFieldNamed(sel.X, "storage") {
 					if !firstGet.IsValid() || call.Pos() < firstGet {
 						firstGet = call.Pos()
 					}
@@ -85,7 +86,8 @@ func checkAuthzCheckBeforeGet(repo *Repo) []Violation {
 				return true
 			})
 
-			if firstCan.IsValid() && firstGet.IsValid() && firstGet < firstCan {
+			// 権限確認がまったく無い場合も、Get の後にしか無い場合も I6 違反として扱う
+			if firstGet.IsValid() && (!firstCan.IsValid() || firstGet < firstCan) {
 				out = append(out, Violation{
 					Rule:    "authz-check-before-get",
 					File:    f.RelPath,

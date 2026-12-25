@@ -139,7 +139,7 @@ return nil, fmt.Errorf("update: %w", grpcerr.WithStatus(err, codes.NotFound, msg
 
 | ルール ID | 検査手段 | 内容 | 理由 |
 |---|---|---|---|
-| `authz-check-before-get` | `archlint` | `Command` で `checker.Can*` と `storage.Get` を両方呼ぶ場合、`checker.Can*` を先に呼ぶ | **不変条件 I6**: 閲覧・操作権限のない人に「存在しないレシピ」と「権限のないレシピ」を区別させない |
+| `authz-check-before-get` | `archlint` | `Command` で `storage.Get*` を呼ぶ場合、それより前に `checker.Can*` を呼ぶ（権限確認が無い場合も違反） | **不変条件 I6**: 閲覧・操作権限のない人に「存在しないレシピ」と「権限のないレシピ」を区別させない |
 | `authz-no-relation-in-query` | `archlint` | `query` は `authz.Rel*` / `authz.Storage` / `authz.Relation` を直接使わず `authz.Checker` を使う | どの relation がどの権限を与えるかの定義を `authz.permissionRelations` だけに閉じる |
 | `authz-permission-via-checker` | `archlint` | `command` で `authz.ErrPermissionDenied` を直接返さない | 権限判定ロジックを `authz.Checker` に集約する |
 | `sql-no-relation-tuples-outside-tuple` | `archlint` | `database/queries/tuple.sql` 以外の SQL から `relation_tuples` を参照しない | tuple の永続化・検索を `authz` に閉じ、機能 SQL との結合を防ぐ |
