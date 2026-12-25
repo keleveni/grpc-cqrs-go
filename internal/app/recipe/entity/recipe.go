@@ -1,9 +1,8 @@
 package entity
 
 import (
+	"errors"
 	"uuid"
-
-	"github.com/cockroachdb/errors"
 )
 
 var (

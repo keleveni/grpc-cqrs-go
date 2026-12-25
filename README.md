@@ -79,13 +79,18 @@ Feature-first + CQRS パターンを採用し、ドメイン（フィーチャ�
 ├── espv2/                          # ESPv2 (Cloud Endpoints) 導入 scaffold（GCP 前提の代替案）
 ├── Dockerfile                      # app イメージ (multi-stage / distroless / arm64)
 ├── Dockerfile.migrate              # migrate イメージ (Atlas + migrations 同梱)
+├── docs/
+│   ├── coding-conventions.md       # コーディング規則と lint 一覧
+│   └── spec.md                     # レシピ認可の仕様・不変条件
+├── tools/
+│   └── archlint/                   # リポジトリ固有のコーディング規則を検査するカスタム linter
 ├── .github/workflows/build.yml     # Release publish で GHCR へ arm64 push
 ├── pkg/pb/                         # Protobuf 生成コード (recipe/user の v1)
 ├── proto/                          # Protobuf 定義 (<name>/v1/<name>.proto)
 ├── atlas.hcl                       # Atlas 設定
 ├── buf.yaml / buf.gen.yaml         # Buf 設定
 ├── compose.yaml                    # Docker Compose
-├── mise.toml                       # ツールバージョン管理
+├── mise.toml                       # ツールバージョン管理・タスク定義
 └── sqlc.yaml                       # sqlc 設定
 ```
 
@@ -102,7 +107,7 @@ handler.go          ← gRPC リクエストの受付・pb ⇔ ドメインの�
 
 - 書き込み側は Storage インターフェースにより app 層と DB 層が疎結合（依存の向きは `db → app`。逆向きは import cycle になるためコンパイルで防がれる）
 - 読み取り側は**薄い読み取り層**: 守るべき不変条件がないので Storage を挟まず、query が sqlc の生成コード（`internal/db/gen`）を直接使って `XxxResult` を組み立てる。閲覧できるかの判定も SQL で行う（[認可](#認可-rebac) 参照）
-- それ以外の依存の向き（entity / command / query / authz が pb に依存しない、command / authz が db に依存しない など）は `.golangci.yml` の depguard で検査する。command と query が互いに依存しないことはレビューで守る
+- 依存の向き・エンティティのカプセル化・エラー処理規約・命名・SQL の境界は `.golangci.yml`（`depguard`）と `tools/archlint` で検査する（全ルールの一覧は [docs/coding-conventions.md](docs/coding-conventions.md) 参照）
 - query は `query.go` にユースケース、`result.go` に `XxxResult` を置く
 - DB 層（`db/recipe`, `db/user`, `db/tuple`）は書き込み側の Storage の実装
 - エンティティは非公開フィールドでカプセル化する（[エンティティのカプセル化](#エンティティのカプセル化) 参照）
@@ -414,9 +419,20 @@ grpcurl -plaintext localhost:50051 list
 
 ## Lint
 
+コーディング規則と各ルールの詳細は [docs/coding-conventions.md](docs/coding-conventions.md) を参照してください。
+
 ```bash
+# golangci-lint（標準解析 + depguard）
 golangci-lint run ./...
+
+# リポジトリ固有のコーディング規則（tools/archlint）
+go run ./tools/archlint
+
+# まとめて実行
+mise run lint
 ```
+
+> `go test ./...` でも `tools/archlint` の `TestRepoCompliance` が自動実行されます。
 
 ## コード生成
 

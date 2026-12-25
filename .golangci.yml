@@ -5,21 +5,47 @@ linters:
   enable:
     - depguard
   settings:
-    # 依存の向きのルール。app → db の逆流は「db が app の Storage を実装する」構造による
-    # import cycle 禁止で既に防げているので、ここではそれで防げない分だけを書く。
-    # 機能を追加しても設定を直さずに済むよう、パターンで書けるルールだけにしている
-    # （command ⇔ query の相互依存や db → handler はレビューで防ぐ）。
+    # 依存の向きのルール。
+    # - app → db の逆流は「db が app の Storage を実装する」構造による import cycle 禁止で防がれる。
+    # - import パスの前方一致で書ける依存ルールは、すべてこの depguard に置く。
+    # - import パスの途中に機能名が入る依存ルール（command ⇔ query、query → gen 以外の db、db → handler）と、
+    #   エンティティのカプセル化・エラー処理規約・SQL の境界などは tools/archlint で検査する。
+    # - 同じルールを depguard と archlint の両方に書かない（docs/coding-conventions.md 参照）。
     depguard:
       rules:
-        entity:
+        global:
           list-mode: lax
           files:
+            - "$all"
+          deny:
+            - pkg: github.com/google/uuid
+              desc: UUID は Go 1.27 標準の uuid パッケージを使う
+            - pkg: github.com/go-playground/validator
+              desc: 入力の形式検証は proto の protovalidate に一元化する
+
+        # entity は標準ライブラリだけに依存する（cockroachdb/errors などの外部ライブラリも使わない）
+        entity:
+          list-mode: strict
+          files:
             - "**/internal/app/*/entity/**"
+          allow:
+            - $gostd
           deny:
             - pkg: github.com/kodaikumatani/grpc-cqrs-go/pkg/pb
               desc: entity は通信方式（pb）に依存しない
             - pkg: github.com/kodaikumatani/grpc-cqrs-go/internal
               desc: entity はこのリポジトリの他パッケージに依存しない
+
+        handler:
+          list-mode: lax
+          files:
+            - "**/internal/app/*/*.go"
+            - "!**/*_test.go"
+          deny:
+            - pkg: github.com/kodaikumatani/grpc-cqrs-go/internal/db
+              desc: handler は db に直接依存しない（command / query 経由で使う）
+            - pkg: google.golang.org/grpc/status
+              desc: handler では status.Error* を直接使わず grpcerr.WithStatus を使う
 
         command:
           list-mode: lax
@@ -30,8 +56,11 @@ linters:
               desc: ユースケースは pb に依存しない（変換は handler の責務）
             - pkg: github.com/kodaikumatani/grpc-cqrs-go/internal/db
               desc: 書き込みの永続化は Storage インターフェース越しに使う
+            - pkg: github.com/kodaikumatani/grpc-cqrs-go/internal/identity
+              desc: ctx から identity を読むのは handler の責務。下層へは引数で渡す
 
         # query は薄い読み取り層として sqlc の生成コード（internal/db/gen）を直接使ってよい
+        # （gen 以外の internal/db/* への依存は tools/archlint で禁止）
         query:
           list-mode: lax
           files:
@@ -39,6 +68,8 @@ linters:
           deny:
             - pkg: github.com/kodaikumatani/grpc-cqrs-go/pkg/pb
               desc: ユースケースは pb に依存しない（変換は handler の責務）
+            - pkg: github.com/kodaikumatani/grpc-cqrs-go/internal/identity
+              desc: ctx から identity を読むのは handler の責務。下層へは引数で渡す
 
         authz:
           list-mode: lax
@@ -51,6 +82,8 @@ linters:
               desc: tuple の永続化は authz.Storage 越しに使う
             - pkg: github.com/kodaikumatani/grpc-cqrs-go/internal/app
               desc: authz は機能（app）に依存しない。機能固有の判定は各機能の entity に置く
+            - pkg: github.com/kodaikumatani/grpc-cqrs-go/internal/identity
+              desc: authz は identity に依存しない（userID は文字列引数で受け取る）
 
         db:
           list-mode: lax
@@ -59,3 +92,5 @@ linters:
           deny:
             - pkg: github.com/kodaikumatani/grpc-cqrs-go/pkg/pb
               desc: db は pb に依存しない
+            - pkg: github.com/kodaikumatani/grpc-cqrs-go/internal/identity
+              desc: db は identity に依存しない

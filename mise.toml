@@ -8,3 +8,10 @@ golangci-lint = "latest"
 
 [env]
 DATABASE_URL = "postgres://gcook:p4ssw0rd!@localhost:25432/gcook"
+
+[tasks.lint]
+description = "Run golangci-lint and custom archlint rules"
+run = [
+  "golangci-lint run ./...",
+  "go run ./tools/archlint",
+]
