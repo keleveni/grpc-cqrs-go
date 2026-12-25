@@ -13,7 +13,7 @@ func authzAndSQLRules() []Rule {
 	return []Rule{
 		{
 			ID:      "authz-check-before-get",
-			Summary: "不変条件 I6: command で権限確認（checker.Can*）を storage.Get より先に行う",
+			Summary: "不変条件 I6: command で権限確認（checker.Can*）を storage.Get* より先に行う",
 			Check:   checkAuthzCheckBeforeGet,
 		},
 		{
@@ -92,7 +92,7 @@ func checkAuthzCheckBeforeGet(repo *Repo) []Violation {
 					Rule:    "authz-check-before-get",
 					File:    f.RelPath,
 					Line:    repo.lineOf(firstGet),
-					Message: fmt.Sprintf("%s.%s では不変条件 I6 に従い checker.Can* の権限確認を storage.Get より先に行ってください", recvName, fn.Name.Name),
+					Message: fmt.Sprintf("%s.%s では不変条件 I6 に従い checker.Can* の権限確認を storage.Get* より先に行ってください", recvName, fn.Name.Name),
 				})
 			}
 		}
