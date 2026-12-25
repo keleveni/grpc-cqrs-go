@@ -98,82 +98,6 @@ import _ "github.com/kodaikumatani/grpc-cqrs-go/internal/db/gen"
 `,
 		}, 0)
 	})
-
-	t.Run("dep-identity-handler-only", func(t *testing.T) {
-		assertViolations(t, "dep-identity-handler-only", map[string]string{
-			"internal/app/recipe/command/cmd.go": `package command
-import _ "github.com/kodaikumatani/grpc-cqrs-go/internal/identity"
-`,
-			"internal/app/recipe/query/query.go": `package query
-import _ "github.com/kodaikumatani/grpc-cqrs-go/internal/identity"
-`,
-			"internal/authz/check.go": `package authz
-import _ "github.com/kodaikumatani/grpc-cqrs-go/internal/identity"
-`,
-			"internal/db/user/user.go": `package user
-import _ "github.com/kodaikumatani/grpc-cqrs-go/internal/identity"
-`,
-		}, 4)
-
-		assertViolations(t, "dep-identity-handler-only", map[string]string{
-			"internal/app/recipe/handler.go": `package recipe
-import _ "github.com/kodaikumatani/grpc-cqrs-go/internal/identity"
-`,
-			"internal/interceptor/auth.go": `package interceptor
-import _ "github.com/kodaikumatani/grpc-cqrs-go/internal/identity"
-`,
-		}, 0)
-	})
-
-	t.Run("dep-handler-db", func(t *testing.T) {
-		assertViolations(t, "dep-handler-db", map[string]string{
-			"internal/app/recipe/handler.go": `package recipe
-import _ "github.com/kodaikumatani/grpc-cqrs-go/internal/db/recipe"
-`,
-		}, 1)
-		assertViolations(t, "dep-handler-db", map[string]string{
-			"internal/app/recipe/handler.go": `package recipe
-import _ "github.com/kodaikumatani/grpc-cqrs-go/internal/app/recipe/command"
-`,
-		}, 0)
-	})
-
-	t.Run("dep-entity-stdlib-only", func(t *testing.T) {
-		assertViolations(t, "dep-entity-stdlib-only", map[string]string{
-			"internal/app/recipe/entity/recipe.go": `package entity
-import _ "github.com/cockroachdb/errors"
-`,
-		}, 1)
-		assertViolations(t, "dep-entity-stdlib-only", map[string]string{
-			"internal/app/recipe/entity/recipe.go": `package entity
-import (
-	_ "errors"
-	_ "uuid"
-)
-`,
-		}, 0)
-	})
-
-	t.Run("dep-stdlib-uuid", func(t *testing.T) {
-		assertViolations(t, "dep-stdlib-uuid", map[string]string{
-			"internal/app/recipe/handler.go": `package recipe
-import _ "github.com/google/uuid"
-`,
-		}, 1)
-		assertViolations(t, "dep-stdlib-uuid", map[string]string{
-			"internal/app/recipe/handler.go": `package recipe
-import _ "uuid"
-`,
-		}, 0)
-	})
-
-	t.Run("dep-no-validator", func(t *testing.T) {
-		assertViolations(t, "dep-no-validator", map[string]string{
-			"internal/app/recipe/handler.go": `package recipe
-import _ "github.com/go-playground/validator/v10"
-`,
-		}, 1)
-	})
 }
 
 func TestEntityRules(t *testing.T) {
@@ -273,15 +197,6 @@ type Visibility struct{ value string }
 }
 
 func TestErrorRules(t *testing.T) {
-	t.Run("err-handler-use-grpcerr", func(t *testing.T) {
-		assertViolations(t, "err-handler-use-grpcerr", map[string]string{
-			"internal/app/recipe/handler.go": `package recipe
-import "google.golang.org/grpc/status"
-func f() error { return status.Error(0, "bad") }
-`,
-		}, 2) // import + status.Error 呼び出し
-	})
-
 	t.Run("err-handler-no-cross-cutting", func(t *testing.T) {
 		assertViolations(t, "err-handler-no-cross-cutting", map[string]string{
 			"internal/app/recipe/handler.go": `package recipe

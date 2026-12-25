@@ -11,11 +11,6 @@ import (
 func errorRules() []Rule {
 	return []Rule{
 		{
-			ID:      "err-handler-use-grpcerr",
-			Summary: "handler で status.Error* を使わず grpcerr.WithStatus を使う",
-			Check:   checkErrHandlerUseGrpcerr,
-		},
-		{
 			ID:      "err-handler-no-cross-cutting",
 			Summary: "handler で横断エラー（PermissionDenied / Unauthenticated）を変換しない",
 			Check:   checkErrHandlerNoCrossCutting,
@@ -31,55 +26,6 @@ func errorRules() []Rule {
 			Check:   checkErrUsecaseDoc,
 		},
 	}
-}
-
-func checkErrHandlerUseGrpcerr(repo *Repo) []Violation {
-	var out []Violation
-	for _, f := range repo.GoFiles {
-		if f.IsTest {
-			continue
-		}
-		_, layer, ok := appLayer(f.RelPath)
-		if !ok || layer != "handler" {
-			continue
-		}
-
-		for _, imp := range f.AST.Imports {
-			if importPath(imp) == "google.golang.org/grpc/status" {
-				out = append(out, Violation{
-					Rule:    "err-handler-use-grpcerr",
-					File:    f.RelPath,
-					Line:    repo.lineOf(imp.Pos()),
-					Message: "handler では google.golang.org/grpc/status を直接使わず grpcerr.WithStatus を使ってください",
-				})
-			}
-		}
-
-		ast.Inspect(f.AST, func(n ast.Node) bool {
-			call, ok := n.(*ast.CallExpr)
-			if !ok {
-				return true
-			}
-			sel, ok := call.Fun.(*ast.SelectorExpr)
-			if !ok {
-				return true
-			}
-			pkg, ok := sel.X.(*ast.Ident)
-			if !ok {
-				return true
-			}
-			if pkg.Name == "status" && (sel.Sel.Name == "Error" || sel.Sel.Name == "Errorf" || sel.Sel.Name == "New" || sel.Sel.Name == "Newf") {
-				out = append(out, Violation{
-					Rule:    "err-handler-use-grpcerr",
-					File:    f.RelPath,
-					Line:    repo.lineOf(call.Pos()),
-					Message: fmt.Sprintf("handler では status.%s ではなく grpcerr.WithStatus を使ってください", sel.Sel.Name),
-				})
-			}
-			return true
-		})
-	}
-	return out
 }
 
 func checkErrHandlerNoCrossCutting(repo *Repo) []Violation {

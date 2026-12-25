@@ -7,9 +7,10 @@ linters:
   settings:
     # 依存の向きのルール。
     # - app → db の逆流は「db が app の Storage を実装する」構造による import cycle 禁止で防がれる。
-    # - depguard ではパターンで書ける依存ルールを検査する。
-    # - command ⇔ query 相互依存禁止、db → handler 禁止、エンティティのカプセル化、エラー処理規約、
-    #   SQL の境界などは tools/archlint で検査する（docs/coding-conventions.md 参照）。
+    # - import パスの前方一致で書ける依存ルールは、すべてこの depguard に置く。
+    # - import パスの途中に機能名が入る依存ルール（command ⇔ query、query → gen 以外の db、db → handler）と、
+    #   エンティティのカプセル化・エラー処理規約・SQL の境界などは tools/archlint で検査する。
+    # - 同じルールを depguard と archlint の両方に書かない（docs/coding-conventions.md 参照）。
     depguard:
       rules:
         global:
@@ -22,10 +23,13 @@ linters:
             - pkg: github.com/go-playground/validator
               desc: 入力の形式検証は proto の protovalidate に一元化する
 
+        # entity は標準ライブラリだけに依存する（cockroachdb/errors などの外部ライブラリも使わない）
         entity:
-          list-mode: lax
+          list-mode: strict
           files:
             - "**/internal/app/*/entity/**"
+          allow:
+            - $gostd
           deny:
             - pkg: github.com/kodaikumatani/grpc-cqrs-go/pkg/pb
               desc: entity は通信方式（pb）に依存しない

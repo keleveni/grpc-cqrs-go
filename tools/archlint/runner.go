@@ -216,13 +216,6 @@ func importPath(spec *ast.ImportSpec) string {
 	return s
 }
 
-// isStdlibImport は標準ライブラリの import パスかどうかを判定する。
-// Go の規約では最初のパス要素に '.' を含まないパッケージが標準ライブラリ。
-func isStdlibImport(pkg string) bool {
-	first, _, _ := strings.Cut(pkg, "/")
-	return !strings.Contains(first, ".")
-}
-
 // appLayer は internal/app 配下のパスを (feature, layer) に分解する。
 // 例:
 //   - "internal/app/recipe/handler.go"        -> ("recipe", "handler", true)
@@ -247,10 +240,6 @@ func appLayer(rel string) (feature, layer string, ok bool) {
 
 func isInternalDBPath(rel string) bool {
 	return strings.HasPrefix(rel, "internal/db/")
-}
-
-func isAuthzPath(rel string) bool {
-	return strings.HasPrefix(rel, "internal/authz/")
 }
 
 // receiverTypeName はメソッドレシーバの型名とポインタかどうかを返す。

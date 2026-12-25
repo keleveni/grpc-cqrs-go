@@ -5,6 +5,9 @@ import (
 	"strings"
 )
 
+// depRules は depguard では書けない依存ルールを返す。
+// depguard の deny は import パスの前方一致なので、パスの途中に機能名（internal/app/<feature>/...）が
+// 入るルールは書けない。それ以外の依存ルールは .golangci.yml の depguard に置く。
 func depRules() []Rule {
 	return []Rule{
 		{
@@ -21,31 +24,6 @@ func depRules() []Rule {
 			ID:      "dep-query-db",
 			Summary: "query は internal/db/gen 以外の internal/db/* に依存しない",
 			Check:   checkDepQueryDB,
-		},
-		{
-			ID:      "dep-identity-handler-only",
-			Summary: "internal/identity への依存は handler / interceptor に閉じる",
-			Check:   checkDepIdentityHandlerOnly,
-		},
-		{
-			ID:      "dep-handler-db",
-			Summary: "handler は internal/db に直接依存しない",
-			Check:   checkDepHandlerDB,
-		},
-		{
-			ID:      "dep-entity-stdlib-only",
-			Summary: "entity は標準ライブラリ以外に依存しない",
-			Check:   checkDepEntityStdlibOnly,
-		},
-		{
-			ID:      "dep-stdlib-uuid",
-			Summary: "UUID は Go 1.27 標準の uuid を使い github.com/google/uuid を使わない",
-			Check:   checkDepStdlibUUID,
-		},
-		{
-			ID:      "dep-no-validator",
-			Summary: "入力検証は protovalidate に一元化し go-playground/validator を使わない",
-			Check:   checkDepNoValidator,
 		},
 	}
 }
@@ -152,131 +130,6 @@ func checkDepQueryDB(repo *Repo) []Violation {
 					File:    f.RelPath,
 					Line:    repo.lineOf(imp.Pos()),
 					Message: fmt.Sprintf("query は internal/db/gen 以外の DB パッケージ (%s) に依存できません", p),
-				})
-			}
-		}
-	}
-	return out
-}
-
-func checkDepIdentityHandlerOnly(repo *Repo) []Violation {
-	var out []Violation
-	idRoot := repo.ModulePath + "/internal/identity"
-
-	for _, f := range repo.GoFiles {
-		if f.IsTest {
-			continue
-		}
-		_, layer, isApp := appLayer(f.RelPath)
-		restricted := isInternalDBPath(f.RelPath) ||
-			isAuthzPath(f.RelPath) ||
-			(isApp && (layer == "command" || layer == "query" || layer == "entity"))
-		if !restricted {
-			continue
-		}
-		for _, imp := range f.AST.Imports {
-			p := importPath(imp)
-			if p == idRoot || strings.HasPrefix(p, idRoot+"/") {
-				out = append(out, Violation{
-					Rule:    "dep-identity-handler-only",
-					File:    f.RelPath,
-					Line:    repo.lineOf(imp.Pos()),
-					Message: fmt.Sprintf("ctx から identity を読むのは handler の責務です（%s は禁止）", p),
-				})
-			}
-		}
-	}
-	return out
-}
-
-func checkDepHandlerDB(repo *Repo) []Violation {
-	var out []Violation
-	dbRoot := repo.ModulePath + "/internal/db"
-
-	for _, f := range repo.GoFiles {
-		if f.IsTest {
-			continue
-		}
-		_, layer, ok := appLayer(f.RelPath)
-		if !ok || layer != "handler" {
-			continue
-		}
-		for _, imp := range f.AST.Imports {
-			p := importPath(imp)
-			if p == dbRoot || strings.HasPrefix(p, dbRoot+"/") {
-				out = append(out, Violation{
-					Rule:    "dep-handler-db",
-					File:    f.RelPath,
-					Line:    repo.lineOf(imp.Pos()),
-					Message: fmt.Sprintf("handler は db (%s) に直接依存せず command / query 経由で使ってください", p),
-				})
-			}
-		}
-	}
-	return out
-}
-
-func checkDepEntityStdlibOnly(repo *Repo) []Violation {
-	var out []Violation
-
-	for _, f := range repo.GoFiles {
-		if f.IsTest {
-			continue
-		}
-		_, layer, ok := appLayer(f.RelPath)
-		if !ok || layer != "entity" {
-			continue
-		}
-		for _, imp := range f.AST.Imports {
-			p := importPath(imp)
-			if !isStdlibImport(p) {
-				out = append(out, Violation{
-					Rule:    "dep-entity-stdlib-only",
-					File:    f.RelPath,
-					Line:    repo.lineOf(imp.Pos()),
-					Message: fmt.Sprintf("entity は標準ライブラリのみに依存してください（%s は禁止）", p),
-				})
-			}
-		}
-	}
-	return out
-}
-
-func checkDepStdlibUUID(repo *Repo) []Violation {
-	var out []Violation
-	for _, f := range repo.GoFiles {
-		if f.IsTest {
-			continue
-		}
-		for _, imp := range f.AST.Imports {
-			p := importPath(imp)
-			if p == "github.com/google/uuid" || strings.HasPrefix(p, "github.com/google/uuid/") {
-				out = append(out, Violation{
-					Rule:    "dep-stdlib-uuid",
-					File:    f.RelPath,
-					Line:    repo.lineOf(imp.Pos()),
-					Message: "github.com/google/uuid ではなく Go 1.27 標準の uuid パッケージを使ってください",
-				})
-			}
-		}
-	}
-	return out
-}
-
-func checkDepNoValidator(repo *Repo) []Violation {
-	var out []Violation
-	for _, f := range repo.GoFiles {
-		if f.IsTest {
-			continue
-		}
-		for _, imp := range f.AST.Imports {
-			p := importPath(imp)
-			if strings.HasPrefix(p, "github.com/go-playground/validator") {
-				out = append(out, Violation{
-					Rule:    "dep-no-validator",
-					File:    f.RelPath,
-					Line:    repo.lineOf(imp.Pos()),
-					Message: "入力の形式検証は proto の protovalidate に一元化してください",
 				})
 			}
 		}

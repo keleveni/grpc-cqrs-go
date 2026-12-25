@@ -7,14 +7,16 @@
 
 lint は 2 層で構成しています。
 
-1. **`golangci-lint`（[.golangci.yml](../.golangci.yml)）**: 標準の静的解析 + `depguard` によるパターンベースの依存検査
-2. **`tools/archlint`（[../tools/archlint](../tools/archlint)）**: Go 標準ライブラリ（`go/parser`・`go/ast`）のみで実装したカスタム linter。`depguard` では表現しにくい層間の依存、エンティティのカプセル化、エラー処理規約、命名、認可・SQL の境界を検査
+1. **`golangci-lint`（[.golangci.yml](../.golangci.yml)）**: 標準の静的解析 + `depguard` による依存検査。import パスの前方一致で書ける依存ルールはすべてここに置く
+2. **`tools/archlint`（[../tools/archlint](../tools/archlint)）**: Go 標準ライブラリ（`go/parser`・`go/ast`）のみで実装したカスタム linter。`depguard` では書けない依存ルール（import パスの途中に機能名が入るもの）、エンティティのカプセル化、エラー処理規約、命名、認可・SQL の境界を検査
+
+同じルールを両方に書かないようにしています（片方だけ直す漏れを防ぐため）。
 
 ```bash
 # golangci-lint（標準解析 + depguard）
 golangci-lint run ./...
 
-# カスタム linter（全 27 ルール）
+# カスタム linter（全 21 ルール）
 go run ./tools/archlint
 
 # mise タスクでまとめて実行
@@ -36,20 +38,16 @@ go run ./tools/archlint -rule authz-check-before-get
 
 | ルール ID | 検査手段 | 内容 | 理由 |
 |---|---|---|---|
-| `depguard: entity` | `golangci-lint` | `entity` は `pkg/pb` および `internal/**` に依存しない | ドメインモデルを通信方式・インフラから独立させる |
+| `depguard: entity` | `golangci-lint` | `entity` は Go 標準ライブラリだけに依存する（`list-mode: strict` + `$gostd`）。`pkg/pb`・`internal/**` は理由つきで禁止 | ドメインモデルを通信方式・インフラ・外部ライブラリ（`cockroachdb/errors` 等）から独立させる |
 | `depguard: command` | `golangci-lint` | `command` は `pkg/pb`・`internal/db`・`internal/identity` に依存しない | 書き込み永続化は `Storage` 越しにし、pb や ctx の扱いは `handler` に閉じる |
 | `depguard: query` | `golangci-lint` | `query` は `pkg/pb`・`internal/identity` に依存しない | 読み取りモデルを pb と認証伝播から分離する |
-| `depguard: handler` | `golangci-lint` | `handler` は `internal/db`・`google.golang.org/grpc/status` に依存しない | DB アクセスは `command`/`query` 経由、エラー変換は `grpcerr` 経由に統一 |
+| `depguard: handler` | `golangci-lint` | `handler` は `internal/db`・`google.golang.org/grpc/status` に依存しない | DB アクセスは `command`/`query` 経由、エラー変換は `grpcerr.WithStatus` 経由に統一（内部 cause をログに残しつつ client には安全な文言だけを返す） |
 | `depguard: authz` | `golangci-lint` | `authz` は `pkg/pb`・`internal/db`・`internal/app`・`internal/identity` に依存しない | 認可基盤を機能や永続化実装から独立させる |
 | `depguard: db` | `golangci-lint` | `db` は `pkg/pb`・`internal/identity` に依存しない | 永続化層を通信方式・認証伝播から独立させる |
+| `depguard: global` | `golangci-lint` | 全ファイルで `github.com/google/uuid`・`github.com/go-playground/validator` を使わない | UUID は Go 1.27 標準の `uuid` に統一し、入力の形式検証は proto の `protovalidate` に一元化する |
 | `dep-command-query` | `archlint` | `command` ⇔ `query` の相互依存禁止 | CQRS の読み書き分離を保つ（機能追加しても設定変更不要） |
 | `dep-db-handler` | `archlint` | `internal/db/**` は `internal/app` および `internal/app/<feature>` に依存しない | DB 層は `command`/`entity` のみを参照し、`handler` に依存しない |
 | `dep-query-db` | `archlint` | `query` は `internal/db/gen` 以外の `internal/db/*` に依存しない | 薄い読み取り層として sqlc 生成コードのみ直接利用し、書き込みストアは使わない |
-| `dep-identity-handler-only` | `archlint` / `depguard` | `internal/identity` を読むのは `handler` / `interceptor` のみ | 下層（`command`/`query`/`entity`/`authz`/`db`）は `userID string` を明示引数で受け取る |
-| `dep-handler-db` | `archlint` / `depguard` | `handler` は `internal/db` に直接依存しない | ユースケース層を飛ばした DB アクセスを防ぐ |
-| `dep-entity-stdlib-only` | `archlint` | `entity` は Go 標準ライブラリのみに依存する | 外部ライブラリ（`cockroachdb/errors` 等）への依存を排除し純粋に保つ |
-| `dep-stdlib-uuid` | `archlint` / `depguard` | `github.com/google/uuid` を使わず Go 1.27 標準の `uuid` を使う | 標準パッケージへの統一・不要依存の削減 |
-| `dep-no-validator` | `archlint` / `depguard` | `github.com/go-playground/validator` を使わない | 入力の形式検証は proto の `protovalidate` interceptor に一元化する |
 
 ---
 
@@ -101,7 +99,6 @@ func (r *Recipe) SetTitle(t string) { ... }     // NG: entity-no-setters
 
 | ルール ID | 検査手段 | 内容 | 理由 |
 |---|---|---|---|
-| `err-handler-use-grpcerr` | `archlint` / `depguard` | `handler` で `status.Error*` / `status.New*` を使わず `grpcerr.WithStatus` を使う | 内部 cause をログに残しつつ client には安全な文言だけを返すため |
 | `err-handler-no-cross-cutting` | `archlint` | `handler` で `authz.ErrPermissionDenied` / `identity.ErrUnauthenticated` / `codes.PermissionDenied` / `codes.Unauthenticated` を扱わない | 横断エラーの変換は `ErrorHandlingUnaryInterceptor` に一元化し、RPC ごとの変換漏れを防ぐ |
 | `err-no-wrap-grpcerr` | `archlint` | `grpcerr.WithStatus` の結果を `fmt.Errorf("%w", ...)` でラップしない | `%w` で包むと `status.FromError` が元エラー全文を client に漏らしてしまう |
 | `err-usecase-doc` | `archlint` | `Command` / `Query` の公開メソッドの doc コメントに「返しうるエラー」または「ドメインのエラーは返さない」を書く | `handler` からホバーするだけで変換すべきエラーが分かるようにする |
@@ -117,7 +114,7 @@ if err := h.command.UpdateRecipe(ctx, userID, recipeID, in.GetTitle(), in.GetDes
 
 // Bad（handler）
 if errors.Is(err, authz.ErrPermissionDenied) { // NG: err-handler-no-cross-cutting
-	return nil, status.Error(codes.PermissionDenied, "denied") // NG: err-handler-use-grpcerr
+	return nil, status.Error(codes.PermissionDenied, "denied") // NG: depguard（handler は grpc/status を使わない）
 }
 return nil, fmt.Errorf("update: %w", grpcerr.WithStatus(err, codes.NotFound, msg)) // NG: err-no-wrap-grpcerr
 ```
@@ -149,7 +146,7 @@ return nil, fmt.Errorf("update: %w", grpcerr.WithStatus(err, codes.NotFound, msg
 
 ## 新しいルールを追加するとき
 
-1. 依存の向きだけで完結し、ワイルドカードで表現できる場合は [.golangci.yml](../.golangci.yml) の `depguard` に追加する
+1. 依存の向きだけで完結し、import パスの前方一致（と `$gostd` などの depguard の変数）で書ける場合は [.golangci.yml](../.golangci.yml) の `depguard` に追加する。同じルールを archlint に重ねて書かない
 2. AST 検査・複数ファイル相関・SQL 検査・機能追加で設定を増やしたくない依存ルールは [../tools/archlint](../tools/archlint) に追加する
 3. [../tools/archlint/rules_test.go](../tools/archlint/rules_test.go) に違反ケースと準拠ケースの両方のテストを追加する
 4. このドキュメント（`docs/coding-conventions.md`）にルール ID・内容・理由を追記する
